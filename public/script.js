@@ -8,12 +8,17 @@ const money = n => n.toLocaleString('vi-VN') + ' VNĐ';
 
 /* ---------- Hiện dần khi cuộn ---------- */
 if ('IntersectionObserver' in window) {
+  // Hiện khi cuộn tới
   const io = new IntersectionObserver(list => list.filter(e => e.isIntersecting).forEach((e, i) => {
     e.target.style.transitionDelay = i * 120 + 'ms';
     e.target.classList.add('show');
-    io.unobserve(e.target);
   }), { threshold: 0.08 });
-  $$('.reveal').forEach(el => io.observe(el));
+  // Ẩn lại khi đã ra khỏi màn hình (vùng đệm 80px để không bị chớp) => cuộn lại sẽ chạy hiệu ứng lần nữa
+  const reset = new IntersectionObserver(list => list.filter(e => !e.isIntersecting).forEach(e => {
+    e.target.style.transitionDelay = '0ms';
+    e.target.classList.remove('show');
+  }), { rootMargin: '80px 0px 80px 0px' });
+  $$('.reveal').forEach(el => { io.observe(el); reset.observe(el); });
 } else $$('.reveal').forEach(el => el.classList.add('show'));
 
 /* ---------- Báo ảnh còn thiếu ---------- */
@@ -142,7 +147,7 @@ function show() {
   const status = order ? order.status : 'NEW';
   const step = { NEW: 'form', CHO_CHUYEN_KHOAN: 'pay', CHUA_DU: 'pay', CHO_XAC_NHAN: 'wait', DA_XAC_NHAN: 'done' }[status];
   $$('.step').forEach(el => { el.hidden = el.dataset.step !== step; });
-  $('#cancel').hidden = status === 'NEW' || status === 'DA_XAC_NHAN';
+  $('#cancel').hidden = !(status === 'CHO_CHUYEN_KHOAN');
   clearTimeout(timer);
   if (!order) return;
   $('#code').textContent = order.id;
