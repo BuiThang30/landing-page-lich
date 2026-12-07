@@ -13,7 +13,7 @@ app.use(compression()); // nén HTML, CSS, JS trước khi gửi
 // Ảnh lưu cache 7 ngày; HTML, CSS, JS luôn kiểm tra bản mới để sửa code là thấy ngay
 app.use(express.static(path.join(__dirname, "public"), {
   setHeaders(res, file) {
-    if (/\.(jpe?g|png|webp|svg)$/i.test(file)) res.setHeader("Cache-Control", "public, max-age=604800");
+    if (/\.(jpe?g|png|webp|svg)$/i.test(file)) res.setHeader("Cache-Control", "public, max-age=300");
     else res.setHeader("Cache-Control", "no-cache");
   },
 }));
