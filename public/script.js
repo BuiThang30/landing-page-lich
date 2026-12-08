@@ -1,6 +1,8 @@
 const API_URL = '/api/orders';
 
 const PRICE = 250000;                 // đổi giá thì sửa cả trong services/orders.js và index.html
+// Liên hệ mua tranh (hiện trong popup). Điền số điện thoại vào CONTACT_PHONE khi có.
+const CONTACT_EMAIL = 'anhpq2906@gmail.com', CONTACT_PHONE = '0944488666';
 const BANK = 'TCB', ACCOUNT = '62222229999', OWNER = 'PHAM QUYNH ANH';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -121,6 +123,30 @@ box.addEventListener('touchend', e => {
   if (Math.abs(dx) > 50) showImage(current + (dx < 0 ? 1 : -1));
 });
 
+/* ---------- Số lượng còn lại (hiện trên thanh menu) ---------- */
+const stockEl = document.createElement('span');
+stockEl.className = 'stock';
+stockEl.hidden = true;
+$('#order').soLuong.max = 150; // tối đa 150, sau đó thu nhỏ theo số còn lại
+$('.header nav').prepend(stockEl);
+
+async function loadStock() {
+  try {
+    const r = await (await fetch('/api/stock', { cache: 'no-store' })).json();
+    if (!r.ok) return;
+    const out = r.left <= 0;
+    stockEl.hidden = false;
+    stockEl.classList.toggle('out', out);
+    stockEl.innerHTML = out ? 'Đã bán hết' : `Còn <b>${r.left}</b>/${r.limit} cuốn`;
+    const f = $('#order');
+    f.soLuong.max = Math.max(1, Math.min(r.limit, r.left));
+    f.querySelector('button[type="submit"]').disabled = out;
+    f.querySelector('button[type="submit"]').textContent = out ? 'Đã bán hết' : 'Thanh Toán';
+    check(f.soLuong);
+  } catch (e) { /* mất mạng: giữ số cũ */ }
+}
+setInterval(() => { if (!document.hidden) loadStock(); }, 30000);
+
 /* ---------- Đặt hàng ---------- */
 const form = $('#order');
 const KEY = 'bonmua-don';
@@ -133,6 +159,7 @@ async function api({ action, id, key, ...data }) {
   let json;
   try {
     const res = action === 'create' ? await fetch(API_URL, post(data))
+      : action === 'cancel' ? await fetch(`${API_URL}/${encodeURIComponent(id)}/cancel`, post({ key }))
       : action === 'paid' ? await fetch(`${API_URL}/${encodeURIComponent(id)}/paid`, post({ key }))
       : await fetch(`${API_URL}/${encodeURIComponent(id)}?key=${encodeURIComponent(key)}`);
     json = await res.json();
@@ -197,7 +224,7 @@ async function run(button, job) {
 
 /* ---------- Thông báo lỗi nhập liệu bằng tiếng Việt ---------- */
 const MESSAGES = {
-  soLuong: ['Vui lòng nhập số lượng.', 'Số lượng phải là số nguyên từ 1 đến 100.'],
+  soLuong: ['Vui lòng nhập số lượng.', 'Số lượng phải là số nguyên từ 1 đến 150.'],
   hoTen: ['Vui lòng nhập họ và tên.'],
   sdt: ['Vui lòng nhập số điện thoại.', 'Số điện thoại chưa đúng. Ví dụ: 0912345678'],
   email: ['Vui lòng nhập Gmail.', 'Gmail chưa đúng. Ví dụ: ten@gmail.com'],
@@ -208,7 +235,8 @@ function check(input) {
   input.setCustomValidity(''); // xóa thông báo cũ rồi kiểm tra lại
   const v = input.validity;
   if (v.valid) return;
-  const [empty, wrong] = MESSAGES[input.name];
+  let [empty, wrong] = MESSAGES[input.name];
+  if (input.name === 'soLuong') wrong = `Số lượng phải là số nguyên từ 1 đến ${input.max}.`;
   input.setCustomValidity(v.valueMissing && !v.badInput ? empty : wrong || empty);
 }
 fields.forEach(input => {
@@ -227,9 +255,15 @@ form.addEventListener('submit', e => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(form));
   data.soLuong = Number(data.soLuong);
-  run(form.querySelector('button'), () => api({ action: 'create', ...data }));
+  run(form.querySelector('button'), async () => {
+    try { return await api({ action: 'create', ...data }); } finally { loadStock(); }
+  });
 });
 $('#paid').onclick = e => run(e.currentTarget, async () => ({ ...order, ...await api({ action: 'paid', id: order.id, key: order.key }) }));
+$('#cancel').addEventListener('click', () => {
+  // hủy đơn chưa chuyển khoản trên server để trả số cuốn về kho
+  if (order && order.status === 'CHO_CHUYEN_KHOAN') api({ action: 'cancel', id: order.id, key: order.key }).catch(() => {}).finally(loadStock);
+});
 $('#again').onclick = $('#cancel').onclick = () => { order = null; save(); form.reset(); fields.forEach(check); updateTotal(); show(); };
 // Khôi phục đơn đang dở (hoặc mở từ link trong email: ?don=...&key=...)
 const q = new URLSearchParams(location.search);
@@ -251,3 +285,114 @@ if (q.get('don') && q.get('key')) {
   show();
   if (order) poll();
 }
+loadStock();
+
+/* ---------- Menu ba gạch (màn hình ≤ 768px) ---------- */
+const nav = $('.header nav'), toggle = $('.nav-toggle');
+function setMenu(open) {
+  nav.classList.toggle('open', open);
+  toggle.setAttribute('aria-expanded', open);
+  toggle.setAttribute('aria-label', open ? 'Đóng menu' : 'Mở menu');
+}
+toggle.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+nav.addEventListener('click', e => { if (e.target.closest('.menu a')) setMenu(false); });
+document.addEventListener('click', e => { if (!e.target.closest('.header')) setMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+addEventListener('resize', () => { if (innerWidth > 768) setMenu(false); });
+
+/* ---------- Sản phẩm khác: popup liên hệ + tranh đã bán ---------- */
+const buy = document.createElement('dialog');
+buy.className = 'buy';
+buy.setAttribute('aria-label', 'Liên hệ mua tranh');
+buy.innerHTML = '<button type="button" class="x" aria-label="Đóng">×</button><img alt="">' +
+  '<h3>Liên hệ mua tranh</h3><p>Nếu bạn muốn mua tranh này, vui lòng liên hệ:</p>' +
+  '<p>Gmail: <a class="mail"></a></p><p>Số điện thoại: <span class="tel"></span></p>';
+document.body.append(buy);
+const mail = buy.querySelector('.mail'), tel = buy.querySelector('.tel');
+mail.textContent = CONTACT_EMAIL;
+if (CONTACT_PHONE) tel.innerHTML = `<a href="tel:${CONTACT_PHONE.replace(/\s/g, '')}">${CONTACT_PHONE}</a>`;
+buy.addEventListener('click', e => { if (e.target === buy || e.target.closest('.x')) buy.close(); });
+
+$$('.product').forEach((card, i) => {
+  card.querySelector('.art').addEventListener('click', () => {
+    const img = card.querySelector('img');
+    buy.querySelector('img').src = img.src;
+    buy.querySelector('img').alt = img.alt;
+    mail.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Hỏi mua tranh số ' + (i + 1))}`;
+    buy.showModal();
+  });
+});
+
+/* Admin bấm vào số cuốn còn lại trên menu để chỉnh tay */
+const stockBox = document.createElement('dialog');
+stockBox.className = 'buy stockbox';
+stockBox.setAttribute('aria-label', 'Chỉnh số cuốn còn lại');
+stockBox.innerHTML = '<button type="button" class="x" aria-label="Đóng">×</button><h3>Chỉnh số cuốn còn lại</h3>' +
+  '<form><p><input type="number" name="left" min="0" step="1" required> / <span class="lim"></span> cuốn</p>' +
+  '<p class="err" role="alert"></p><button class="btn" type="submit">Lưu</button></form>';
+document.body.append(stockBox);
+const stockForm = stockBox.querySelector('form');
+stockBox.addEventListener('click', e => { if (e.target === stockBox || e.target.closest('.x')) stockBox.close(); });
+stockEl.addEventListener('click', async () => {
+  if (!isAdmin) return;
+  await loadStock();
+  const m = /(\d+)\/(\d+)/.exec(stockEl.textContent) || [0, 0, 150];
+  stockForm.left.max = m[2];
+  stockForm.left.value = stockEl.classList.contains('out') ? 0 : m[1];
+  stockBox.querySelector('.lim').textContent = m[2];
+  stockBox.querySelector('.err').textContent = '';
+  stockBox.showModal();
+  stockForm.left.select();
+});
+stockForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = stockForm.querySelector('button'), err = stockBox.querySelector('.err');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/stock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ left: Number(stockForm.left.value) }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error);
+    await loadStock();
+    stockBox.close();
+  } catch (x) { err.textContent = x.message; }
+  btn.disabled = false;
+});
+
+let soldList = [], isAdmin = false;
+function paintSold() {
+  document.body.classList.toggle('is-admin', isAdmin);
+  stockEl.classList.toggle('admin', isAdmin);
+  stockEl.title = isAdmin ? 'Bấm để chỉnh số cuốn còn lại' : '';
+  $$('.product').forEach(card => {
+    const done = soldList.includes(card.dataset.id);
+    card.classList.toggle('sold', done);
+    const b = card.querySelector('.sold-btn');
+    b.hidden = !isAdmin;
+    b.textContent = done ? 'Hoàn lại (chưa bán)' : 'Đã bán';
+  });
+}
+async function loadSold() {
+  try {
+    const [s, me] = await Promise.all([fetch('/api/sold', { cache: 'no-store' }), fetch('/api/me', { cache: 'no-store' })]);
+    soldList = (await s.json()).sold || [];
+    isAdmin = !!(await me.json()).admin;
+    paintSold();
+  } catch (e) { /* mất mạng: giữ nguyên */ }
+}
+$$('.sold-btn').forEach(b => b.addEventListener('click', async () => {
+  const card = b.closest('.product');
+  b.disabled = true;
+  try {
+    const res = await fetch('/api/sold/' + card.dataset.id, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sold: !card.classList.contains('sold') })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error);
+    soldList = json.sold;
+    paintSold();
+  } catch (e) { alert('Chưa lưu được: ' + e.message); }
+  b.disabled = false;
+}));
+loadSold();
+setInterval(() => { if (!document.hidden) loadSold(); }, 60000);

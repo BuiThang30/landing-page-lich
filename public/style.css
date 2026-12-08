@@ -18,6 +18,11 @@ hr{border:0;border-top:1px solid #000;width:min(786px,70%);margin:0 auto}
 .header a{color:inherit;text-decoration:none}
 .header .pill{background:#2c2c2c;color:#f5f5f5;padding:8px 44px;border-radius:8px;transition:background .25s}
 .header .pill:hover{background:#000}
+.stock{margin-right:auto;font-size:15px;padding:6px 14px;border:1px solid #2c2c2c;border-radius:999px;white-space:nowrap}
+.stock b{font-weight:700}
+.stock.out{background:#2c2c2c;color:#f5f5f5}
+.soldout{opacity:.55;pointer-events:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
 
 .hero{width:100%;margin-top:16px}
 .intro{text-align:center}
@@ -66,6 +71,7 @@ input:focus{outline:2px solid #000;outline-offset:-1px}
 .total{margin:8px 0 20px}
 .btn{font-size:clamp(24px,2.5vw,36px);padding:16px 24px;border:1px solid #000;border-radius:15px;background:#fafafa;color:#000;cursor:pointer;transition:background .25s,color .25s,transform .25s}
 .btn:hover{background:#000;color:#fff;transform:translateY(-2px)}
+.soldout{opacity:.55;pointer-events:none}
 .btn:disabled{opacity:.5;cursor:wait;transform:none}
 .pay,.status{text-align:center;display:flex;flex-direction:column;align-items:center;gap:28px}
 .status{min-height:360px;justify-content:center}
@@ -133,8 +139,8 @@ h1,h2,h3{text-wrap:balance}
 /* Điện thoại nhỏ: ảnh to hơn, 2 ảnh một hàng + 1 ảnh ngang */
 @media (max-width:480px){
   .portraits,.shots{grid-template-columns:1fr 1fr}
-  .row3 img:last-child{grid-column:1/-1;aspect-ratio:4/3}
-  .header nav{justify-content:space-between}
+  .row3 img:last-child{grid-column:1/-1;height:auto;aspect-ratio:auto} /* ảnh thứ 3 trải ngang, giữ nguyên tỉ lệ gốc, không cắt */
+  .stock{font-size:13px;padding:5px 10px}
 }
 /* Điện thoại xoay ngang: header gọn, slide lịch vừa một màn hình */
 @media (max-height:500px) and (orientation:landscape){
@@ -164,3 +170,63 @@ html:has(.lightbox[open]){overflow:hidden}
 
 /* Bấm "Thanh Toán" trên menu: cuộn sát lên để thấy cả form và nút */
 #thanh-toan{scroll-margin-top:16px}
+
+/* ===== Menu: từ 768px trở xuống thành nút ba gạch ===== */
+.menu{display:flex;align-items:center;gap:20px}
+.nav-toggle{display:none;width:44px;height:44px;border:0;background:transparent;cursor:pointer;padding:0;position:relative}
+.nav-toggle span{position:absolute;left:10px;right:10px;height:2px;background:#171717;border-radius:2px;transition:transform .3s,opacity .2s}
+.nav-toggle span:nth-child(1){top:14px}
+.nav-toggle span:nth-child(2){top:21px}
+.nav-toggle span:nth-child(3){top:28px}
+nav.open .nav-toggle span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+nav.open .nav-toggle span:nth-child(2){opacity:0}
+nav.open .nav-toggle span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:768px){
+  .header nav{justify-content:space-between}
+  .nav-toggle{display:block}
+  .menu{position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;padding:4px 16px 16px;
+    background:#fff;border-bottom:1px solid #d9d9d9;box-shadow:0 12px 24px rgba(0,0,0,.08);
+    visibility:hidden;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s,visibility .25s}
+  nav.open .menu{visibility:visible;opacity:1;transform:none}
+  .menu a{padding:14px 4px;border-bottom:1px solid #eee;font-size:18px}
+  .menu .pill{margin-top:14px;padding:12px;text-align:center;border-bottom:0}
+}
+
+/* ===== Sản phẩm khác ===== */
+#san-pham-khac{scroll-margin-top:72px}
+.shop .sub{margin:-8px 0 32px}
+.products{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 12px}
+.product p{margin:6px 4px 0;font-size:16px}
+.art{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;overflow:hidden}
+.art img{display:block;width:100%;aspect-ratio:321/226;object-fit:cover;transition:transform .35s}
+.art:hover img{transform:scale(1.04)}
+.stamp{position:absolute;inset:0;display:none;background:url(image/da-ban.png) center/55% auto no-repeat}
+.product.sold .art{cursor:default;pointer-events:none}
+.product.sold .art img{opacity:.35;filter:grayscale(.5)}
+.product.sold .stamp{display:block}
+.sold-btn{display:block;margin:10px 4px 0;padding:8px 16px;border:1px solid #000;border-radius:10px;background:#fff;font:inherit;font-size:15px;cursor:pointer}
+.product.sold .sold-btn{background:#2c2c2c;color:#fff}
+@media (max-width:900px){.products{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 10px}.product p{font-size:14px}}
+
+/* Popup liên hệ mua tranh */
+.buy{margin:auto;border:0;border-radius:14px;background:#fff;color:#171717;width:min(520px,92vw);max-height:92dvh;padding:20px;text-align:center;overflow:auto}
+.buy::backdrop{background:rgba(0,0,0,.8)}
+.buy[open]{animation:zoom .3s ease}
+.buy img{display:block;width:100%;aspect-ratio:321/226;object-fit:cover;border-radius:8px;margin-bottom:16px}
+.buy h3{font-size:22px;margin-bottom:10px}
+.buy p{margin:6px 0;font-size:17px}
+.buy a{color:inherit;font-weight:700}
+.buy .x{position:absolute;top:8px;right:12px;width:38px;height:38px;border:0;border-radius:50%;background:#fff;color:#000;font:26px/1 sans-serif;cursor:pointer;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+html:has(.buy[open]){overflow:hidden}
+
+/* Dòng nhắc màu đỏ ở bước chuyển khoản */
+.must{color:#d00000;font-weight:700}
+
+/* Admin: bấm vào số cuốn còn lại để chỉnh */
+.stock.admin{cursor:pointer}
+.stock.admin::after{content:' ✎'}
+.stockbox form p{margin:12px 0}
+.stockbox input{width:110px;font:inherit;font-size:20px;padding:8px;text-align:center;border:1px solid #000;border-radius:10px}
+.stockbox .err{color:#d00000;min-height:1.2em}
+.stockbox form p:first-of-type{display:flex;justify-content:center;align-items:center;gap:10px}

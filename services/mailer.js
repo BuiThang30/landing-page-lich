@@ -59,4 +59,11 @@ function mailShort(o, due) {
     `<p>Nếu bạn đã chuyển đủ, hãy trả lời email này.</p>` + orderLink(o));
 }
 
-module.exports = { mailAdmin, mailSuccess, mailShort, details, SHOP };
+// 4. Link đăng nhập admin (để đánh dấu tranh đã bán)
+function mailAdminLogin(url, to) {
+  return send(to || ADMIN_EMAIL, `${SHOP} – Link đăng nhập admin`,
+    "<p>Bấm nút để đăng nhập admin trên trình duyệt này. Link dùng 1 lần, hết hạn sau 15 phút.</p><p>" +
+    button(url, "Đăng nhập admin", "#2c2c2c") + "</p><p>Nếu không phải bạn yêu cầu, hãy bỏ qua mail này.</p>");
+}
+
+module.exports = { mailAdminLogin, mailAdmin, mailSuccess, mailShort, details, SHOP };

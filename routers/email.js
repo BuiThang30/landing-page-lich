@@ -57,7 +57,7 @@ function validate(body = {}) {
   };
   if (!d.hoTen || !d.diaChi || !/^(0|\+84)\d{9}$/.test(d.sdt) ||
       !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(d.email) ||
-      !(Number.isInteger(d.soLuong) && d.soLuong >= 1 && d.soLuong <= 100)) {
+      !(Number.isInteger(d.soLuong) && d.soLuong >= 1 && d.soLuong <= orders.LIMIT)) {
     throw new UserError("Thông tin chưa hợp lệ");
   }
   return d;
@@ -71,9 +71,21 @@ function limit() {
   recent.push(Date.now());
 }
 
+// Còn bao nhiêu cuốn (hiện trên thanh menu)
+router.get("/stock", (req, res) => {
+  res.set("Cache-Control", "no-store").json({ ok: true, limit: orders.LIMIT, left: orders.left() });
+});
+
+function checkStock(n) {
+  const left = orders.left();
+  if (left <= 0) throw new UserError("Rất tiếc, lịch đã bán hết", 409);
+  if (n > left) throw new UserError(`Chỉ còn ${left} cuốn, vui lòng giảm số lượng`, 409);
+}
+
 router.post("/orders", (req, res) => {
   const data = validate(req.body);
   limit();
+  checkStock(data.soLuong); // kiểm tra và tạo đơn cùng lúc, không bị 2 người mua vượt số lượng
   const o = orders.create({ ...data, baseUrl: baseOf(req) });
   res.status(201).json({ ...publicView(o), key: o.key });
 });
@@ -82,10 +94,20 @@ router.get("/orders/:id", (req, res) => {
   res.set("Cache-Control", "no-store").json(publicView(customerOrder(req.params.id, req.query.key)));
 });
 
+// Khách bấm "Đặt lại từ đầu": hủy đơn chưa chuyển khoản, trả số cuốn về kho
+router.post("/orders/:id/cancel", async (req, res) => {
+  const o = customerOrder(req.params.id, req.body?.key);
+  await locked(async () => {
+    if (o.status === "CHO_CHUYEN_KHOAN") orders.update(o, { status: "DA_HUY" });
+  });
+  res.json(publicView(o));
+});
+
 router.post("/orders/:id/paid", async (req, res) => {
   const o = customerOrder(req.params.id, req.body?.key);
   await locked(async () => {
     if (o.status !== "CHO_CHUYEN_KHOAN" && o.status !== "CHUA_DU") return;
+    if (!orders.holding(o)) checkStock(o.soLuong); // đơn đã quá hạn giữ hàng: phải còn hàng mới nhận
     o.adminKey = crypto.randomUUID(); // mỗi mail một mã mới, nút trong mail cũ hết hiệu lực
     o.baseUrl = baseOf(req) || o.baseUrl; // link trong mail theo địa chỉ khách đang dùng
     await mailAdmin(o); // gửi được mail mới đổi trạng thái, lỗi thì khách bấm lại
@@ -151,6 +173,8 @@ router.post("/orders/:id/admin", adminOrder, async (req, res) => {
     res.status(400).send(page(`<h1>${e instanceof UserError ? e.message : "Chưa gửi được mail, hãy thử lại"}</h1>`));
   }
 });
+
+router.use(require("./shop")); // tranh đã bán + đăng nhập admin
 
 // Lỗi trả về dạng JSON cho trang web
 router.use((err, req, res, next) => {
