@@ -221,7 +221,7 @@ nav.open .nav-toggle span:nth-child(3){transform:translateY(-7px) rotate(-45deg)
 html:has(.buy[open]){overflow:hidden}
 
 /* Dòng nhắc màu đỏ ở bước chuyển khoản */
-.must{color:#d00000;font-weight:700}
+.must{color:#d00000;font-weight:700;font-size:1.15em}
 
 /* Admin: bấm vào số cuốn còn lại để chỉnh */
 .stock.admin{cursor:pointer}
